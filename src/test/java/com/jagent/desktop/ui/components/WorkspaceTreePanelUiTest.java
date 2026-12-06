@@ -345,12 +345,18 @@ class WorkspaceTreePanelUiTest {
                                             workspace,
                                             ignored -> {},
                                             (path, filtered) -> openedPath.set(path)));
-            waitForFile(panel, NESTED);
-            final var node = findNode(root(panel), NESTED);
-            GuiActionRunner.execute(
-                    () -> tree(panel).setSelectionPath(new TreePath(node.getPath())));
-            GuiActionRunner.execute(
-                    () -> tree(panel).getActionMap().get(OPEN_SELECTED_FILE).actionPerformed(null));
+            SwingTestSupport.await(
+                    () -> {
+                        final var node = findNode(root(panel), NESTED);
+                        if (node == null) {
+                            return false;
+                        }
+                        final var workspaceTree = tree(panel);
+                        workspaceTree.setSelectionPath(new TreePath(node.getPath()));
+                        workspaceTree.getActionMap().get(OPEN_SELECTED_FILE).actionPerformed(null);
+                        return true;
+                    },
+                    "workspace directory did not load: " + NESTED);
 
             assertNull(openedPath.get(), "directories should not trigger file open actions");
         } finally {
