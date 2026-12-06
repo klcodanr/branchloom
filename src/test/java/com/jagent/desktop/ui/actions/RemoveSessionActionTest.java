@@ -7,6 +7,8 @@ import com.jagent.desktop.api.ViewId;
 import com.jagent.desktop.models.Project;
 import com.jagent.desktop.models.Session;
 import com.jagent.desktop.models.SessionId;
+import com.jagent.desktop.models.Terminal;
+import com.jagent.desktop.models.TerminalId;
 import com.jagent.desktop.services.AppState;
 import com.jagent.desktop.services.BackgroundJobs;
 import com.jagent.desktop.services.PlatformCommands;
@@ -15,6 +17,7 @@ import com.jagent.desktop.services.git.GitRepository;
 import com.jagent.desktop.test.AsyncTestSupport;
 import com.jagent.desktop.test.TestAppState;
 import com.jagent.desktop.test.TestGitRepository;
+import com.jagent.desktop.ui.components.terminal.TerminalPanel;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +26,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class RemoveSessionActionTest {
     private static final String PROJECT_NAME = "Demo";
+    private static final String SESSION_NAME = "Feature";
     @TempDir private Path tempDirectory;
 
     @Test
@@ -42,7 +46,8 @@ class RemoveSessionActionTest {
         final var sessionId =
                 state.addSession(
                         projectId,
-                        Session.create(projectId, "Feature", null, null, realWorktree.toString()));
+                        Session.create(
+                                projectId, SESSION_NAME, null, null, realWorktree.toString()));
         final var coordinator = TestAppState.controller(state);
         final var backgroundJobs = TestAppState.backgroundJobs(state);
         coordinator.selectSession(projectId, sessionId);
@@ -82,7 +87,7 @@ class RemoveSessionActionTest {
                         projectId,
                         Session.create(
                                 projectId,
-                                "Feature",
+                                SESSION_NAME,
                                 null,
                                 null,
                                 worktree.toRealPath().toString()));
@@ -122,6 +127,69 @@ class RemoveSessionActionTest {
     }
 
     @Test
+    void closesRetainedTerminalBeforeRemovingSession() throws IOException {
+        final AppState state = TestAppState.empty();
+        final var projectId =
+                state.addProject(Project.create(PROJECT_NAME, tempDirectory.toString(), null));
+        final var sessionId =
+                state.addSession(
+                        projectId,
+                        Session.create(
+                                projectId, SESSION_NAME, null, null, tempDirectory.toString()));
+        final var terminalId =
+                state.addTerminal(sessionId, Terminal.create(sessionId, "Terminal", "true"));
+        state.updateSession(
+                sessionId, state.sessions().get(sessionId).withNewTerminal(TerminalId.create()));
+        final TerminalPanel terminal =
+                TerminalPanel.retained(
+                        terminalId,
+                        state.terminals().get(terminalId),
+                        tempDirectory,
+                        "Demo > Feature > Terminal",
+                        state,
+                        TestAppState.dialogService());
+        final var coordinator = TestAppState.controller(state);
+        coordinator.selectSession(projectId, sessionId);
+
+        new ActionDouble(TestAppState.backgroundJobs(state), coordinator, state, 0).execute();
+
+        assertTrue(state.sessions().isEmpty(), "session should be removed");
+        assertTrue(TerminalPanel.existing(terminalId) == null, "terminal should be closed");
+        terminal.dispose();
+    }
+
+    @Test
+    void closesMountedTerminalTabsBeforeRemovingActiveSession() throws IOException {
+        final AppState state = TestAppState.empty();
+        final var projectId =
+                state.addProject(Project.create(PROJECT_NAME, tempDirectory.toString(), null));
+        final var sessionId =
+                state.addSession(
+                        projectId,
+                        Session.create(
+                                projectId, SESSION_NAME, null, null, tempDirectory.toString()));
+        final var terminalId =
+                state.addTerminal(sessionId, Terminal.create(sessionId, "Terminal", "true"));
+        final TerminalPanel terminal =
+                TerminalPanel.retained(
+                        terminalId,
+                        state.terminals().get(terminalId),
+                        tempDirectory,
+                        "Demo > Feature > Terminal",
+                        state,
+                        TestAppState.dialogService());
+        final var coordinator = TestAppState.controller(state);
+        coordinator.updateView(
+                ViewId.SESSION, ViewController.ViewState.session(projectId, sessionId));
+
+        new ActionDouble(TestAppState.backgroundJobs(state), coordinator, state, 0).execute();
+
+        assertTrue(state.sessions().isEmpty(), "session should be removed");
+        assertTrue(TerminalPanel.existing(terminalId) == null, "terminal should be closed");
+        terminal.dispose();
+    }
+
+    @Test
     void missingWorktreeReportsFailure() throws IOException, InterruptedException {
         final AppState state = TestAppState.empty();
         final Path repository = tempDirectory.resolve("repository");
@@ -133,7 +201,7 @@ class RemoveSessionActionTest {
                         projectId,
                         Session.create(
                                 projectId,
-                                "Feature",
+                                SESSION_NAME,
                                 null,
                                 null,
                                 tempDirectory.resolve("missing-worktree").toString()));
@@ -163,10 +231,11 @@ class RemoveSessionActionTest {
 
     private static final class ActionDouble extends RemoveSessionAction {
         private final boolean confirmDeletion;
+        private final int choice;
 
         private ActionDouble(
                 final BackgroundJobs jobs, final ViewController controller, final AppState state) {
-            this(jobs, controller, state, true);
+            this(jobs, controller, state, true, 2);
         }
 
         private ActionDouble(
@@ -174,13 +243,31 @@ class RemoveSessionActionTest {
                 final ViewController controller,
                 final AppState state,
                 final boolean confirmDeletion) {
+            this(jobs, controller, state, confirmDeletion, 2);
+        }
+
+        private ActionDouble(
+                final BackgroundJobs jobs,
+                final ViewController controller,
+                final AppState state,
+                final int choice) {
+            this(jobs, controller, state, true, choice);
+        }
+
+        private ActionDouble(
+                final BackgroundJobs jobs,
+                final ViewController controller,
+                final AppState state,
+                final boolean confirmDeletion,
+                final int choice) {
             super(jobs, controller, state, TestAppState.dialogService());
             this.confirmDeletion = confirmDeletion;
+            this.choice = choice;
         }
 
         @Override
         protected int removalChoice(final Session session) {
-            return 2;
+            return choice;
         }
 
         @Override

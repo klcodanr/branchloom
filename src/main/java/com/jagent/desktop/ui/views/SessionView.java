@@ -191,6 +191,10 @@ public final class SessionView extends AbstractWorkspaceView {
         tabs.setSelectedIndex(tabs.indexOfTab("Summary"));
     }
 
+    public boolean closeTerminalTabs() {
+        return closeAllTerminalTabs();
+    }
+
     @Override
     protected void updateSelectedTab(final int selectedIndex) {
         viewController.updateSelectedSessionTab(session.id(), selectedIndex);
