@@ -101,6 +101,8 @@ class SessionViewUiTest {
                 (JTabbedPane) ((WorkspaceSplitPane) view.getComponent(1)).getLeftComponent();
         assertEquals(2, tabs.getTabCount(), ASSERTION_MESSAGE);
         assertEquals(1, tabs.getSelectedIndex(), ASSERTION_MESSAGE);
+        assertTrue(GuiActionRunner.execute(view::closeTerminalTabs), ASSERTION_MESSAGE);
+        assertEquals(1, tabs.getTabCount(), ASSERTION_MESSAGE);
         view.dispose();
     }
 
