@@ -6,6 +6,7 @@ import com.jagent.desktop.services.AppState;
 import com.jagent.desktop.services.AppState.Action;
 import com.jagent.desktop.services.ViewController;
 import com.jagent.desktop.services.dialog.DialogService;
+import com.jagent.desktop.ui.Defaults;
 import com.jagent.desktop.ui.components.ProjectActions;
 import com.jagent.desktop.ui.components.SessionActions;
 import com.jagent.desktop.ui.components.tree.items.GroupTreeItem;
@@ -63,10 +64,8 @@ public final class ProjectsTree {
                                             addProject(projectId);
                                         } else if (event.action() == Action.REMOVE) {
                                             removeProject(projectId);
-                                        } else if (event.action() == Action.UPDATE
-                                                && projectNodes.containsKey(projectId)) {
-                                            this.filteredTreeModel.nodeChanged(
-                                                    projectNodes.get(projectId));
+                                        } else if (event.action() == Action.UPDATE) {
+                                            updateProject(projectId);
                                         }
                                     } else if (event.target() instanceof SessionId sessionId) {
                                         if (event.action() == Action.ADD) {
@@ -85,6 +84,10 @@ public final class ProjectsTree {
     }
 
     private void addProject(final ProjectId projectId) {
+        addProject(projectId, true);
+    }
+
+    private void addProject(final ProjectId projectId, final boolean select) {
         final var project = appState.projects().get(projectId);
         if (project == null) {
             return;
@@ -123,8 +126,55 @@ public final class ProjectsTree {
                             });
             filteredTreeModel.insertNodeInto(newProjectNode, groupNode, groupNode.getChildCount());
             projectNodes.put(projectId, newProjectNode);
-            this.selectNode(newProjectNode);
+            if (select) {
+                this.selectNode(newProjectNode);
+            }
         }
+    }
+
+    private void updateProject(final ProjectId projectId) {
+        final var project = appState.projects().get(projectId);
+        if (project == null) {
+            return;
+        }
+        final DefaultMutableTreeNode projectNode = projectNodes.get(projectId);
+        if (projectNode == null) {
+            addProject(projectId, false);
+            return;
+        }
+        final DefaultMutableTreeNode currentGroup =
+                (DefaultMutableTreeNode) projectNode.getParent();
+        final String projectGroup = project.group();
+        final String groupName =
+                projectGroup == null || projectGroup.isBlank()
+                        ? Defaults.DEFAULT_GROUP
+                        : projectGroup;
+        final GroupTreeItem currentGroupItem = (GroupTreeItem) currentGroup.getUserObject();
+        if (groupName.equals(currentGroupItem.getId())) {
+            filteredTreeModel.nodeChanged(projectNode);
+            return;
+        }
+
+        final DefaultMutableTreeNode targetGroup = groupNodes.get(groupName);
+        final DefaultMutableTreeNode destinationGroup;
+        if (targetGroup == null) {
+            destinationGroup =
+                    new DefaultMutableTreeNode(
+                            new GroupTreeItem(viewController, appState, dialogService, groupName));
+            groupNodes.put(groupName, destinationGroup);
+            final var root = (DefaultMutableTreeNode) filteredTreeModel.getRoot();
+            filteredTreeModel.insertNodeInto(destinationGroup, root, root.getChildCount());
+        } else {
+            destinationGroup = targetGroup;
+        }
+
+        filteredTreeModel.removeNodeFromParent(projectNode);
+        if (currentGroup.getChildCount() == 0) {
+            groupNodes.remove(currentGroupItem.getId());
+            filteredTreeModel.removeNodeFromParent(currentGroup);
+        }
+        filteredTreeModel.insertNodeInto(
+                projectNode, destinationGroup, destinationGroup.getChildCount());
     }
 
     private void addSession(final SessionId sessionId) {
