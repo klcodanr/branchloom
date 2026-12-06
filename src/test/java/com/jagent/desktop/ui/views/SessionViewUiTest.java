@@ -8,6 +8,8 @@ import com.jagent.desktop.models.Session;
 import com.jagent.desktop.models.Terminal;
 import com.jagent.desktop.services.AppState;
 import com.jagent.desktop.services.PlatformCommands;
+import com.jagent.desktop.services.dialog.DialogService;
+import com.jagent.desktop.services.dialog.HeadlessDialogService;
 import com.jagent.desktop.test.TestAppState;
 import com.jagent.desktop.ui.Defaults;
 import com.jagent.desktop.ui.layout.WorkspaceSplitPane;
@@ -74,6 +76,7 @@ class SessionViewUiTest {
     void opensTerminalUsingProjectPathWhenWorktreeIsMissing(@TempDir final Path directory)
             throws InvalidObjectException {
         final AppState state = new AppState(Defaults.appSettings(), Map.of(), Map.of(), Map.of());
+        final var dialogs = new HeadlessDialogService(DialogService.ReturnType.OK);
         final var projectId =
                 state.addProject(Project.create(PROJECT_NAME, directory.toString(), null));
         final var sessionId =
@@ -91,7 +94,7 @@ class SessionViewUiTest {
                                         controller,
                                         state,
                                         TestAppState.githubProvider(state),
-                                        TestAppState.dialogService(),
+                                        dialogs,
                                         TestAppState.sessionActions(state),
                                         state.sessions().get(sessionId)));
 
