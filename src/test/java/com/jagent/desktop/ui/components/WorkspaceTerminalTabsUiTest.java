@@ -296,6 +296,47 @@ class WorkspaceTerminalTabsUiTest {
     }
 
     @Test
+    void closesEveryTerminalTabAndLeavesOtherTabsOpen() {
+        final TerminalPanel firstPanel =
+                GuiActionRunner.execute(
+                        () ->
+                                TerminalPanelTestSupport.create(
+                                        new CountingTerminalRuntime(),
+                                        ignored -> {},
+                                        new com.jagent.desktop.services.dialog
+                                                .HeadlessDialogService()));
+        final TerminalPanel secondPanel =
+                GuiActionRunner.execute(
+                        () ->
+                                TerminalPanelTestSupport.create(
+                                        new CountingTerminalRuntime(),
+                                        ignored -> {},
+                                        new com.jagent.desktop.services.dialog
+                                                .HeadlessDialogService()));
+        final JTabbedPane tabs = GuiActionRunner.execute(() -> new JTabbedPane());
+        final WorkspaceTerminalTabs terminalTabs =
+                GuiActionRunner.execute(
+                        () ->
+                                new WorkspaceTerminalTabs(
+                                        tabs,
+                                        (terminal, id) -> {},
+                                        (terminal, title) -> {},
+                                        new com.jagent.desktop.services.dialog
+                                                .HeadlessDialogService()));
+
+        GuiActionRunner.execute(
+                () -> {
+                    tabs.addTab(SUMMARY_TAB, new JPanel());
+                    terminalTabs.mount("First terminal", TerminalId.create(), firstPanel, false);
+                    terminalTabs.mount("Second terminal", TerminalId.create(), secondPanel, false);
+                });
+
+        assertTrue(GuiActionRunner.execute(terminalTabs::closeAll), "all terminals should close");
+        assertEquals(1, tabs.getTabCount(), "non-terminal tabs should remain open");
+        assertTrue(terminalTabs.ids().isEmpty(), "closed terminals should be removed");
+    }
+
+    @Test
     void ignoresInvalidSelectionAndCloseIndexes() {
         final JTabbedPane tabs = GuiActionRunner.execute(() -> new JTabbedPane());
         final WorkspaceTerminalTabs terminalTabs =

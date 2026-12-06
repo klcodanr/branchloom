@@ -76,6 +76,19 @@ public final class WorkspaceTerminalTabs {
         close(tabs.getSelectedIndex());
     }
 
+    public boolean closeAll() {
+        for (int index = tabs.getTabCount() - 1; index >= 0; index--) {
+            if (tabs.getComponentAt(index) instanceof TerminalPanel) {
+                final int tabCount = tabs.getTabCount();
+                close(index);
+                if (tabs.getTabCount() == tabCount) {
+                    return false;
+                }
+            }
+        }
+        return ids.isEmpty();
+    }
+
     public void renameActive(final Component parent) {
         final int index = tabs.getSelectedIndex();
         if (index < 0 || !(tabs.getComponentAt(index) instanceof TerminalPanel terminal)) {

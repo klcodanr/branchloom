@@ -156,6 +156,10 @@ abstract class AbstractWorkspaceView extends JPanel implements RefreshableView {
         terminalTabs.closeActive();
     }
 
+    protected final boolean closeAllTerminalTabs() {
+        return terminalTabs.closeAll();
+    }
+
     public boolean closeActiveFile() {
         return Optional.ofNullable(tabs.getSelectedComponent())
                 .filter(JComponent.class::isInstance)

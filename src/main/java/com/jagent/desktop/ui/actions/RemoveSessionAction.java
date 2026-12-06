@@ -2,11 +2,13 @@ package com.jagent.desktop.ui.actions;
 
 import com.google.inject.Inject;
 import com.jagent.desktop.api.Action;
+import com.jagent.desktop.api.ViewId;
 import com.jagent.desktop.async.BackgroundOperations;
 import com.jagent.desktop.models.Project;
 import com.jagent.desktop.models.ProjectId;
 import com.jagent.desktop.models.Session;
 import com.jagent.desktop.models.SessionId;
+import com.jagent.desktop.models.TerminalId;
 import com.jagent.desktop.services.AppState;
 import com.jagent.desktop.services.BackgroundJobs;
 import com.jagent.desktop.services.BackgroundJobs.Handle;
@@ -14,6 +16,8 @@ import com.jagent.desktop.services.ViewController;
 import com.jagent.desktop.services.dialog.DialogService;
 import com.jagent.desktop.services.git.GitRepository;
 import com.jagent.desktop.ui.components.UiText;
+import com.jagent.desktop.ui.components.terminal.TerminalPanel;
+import com.jagent.desktop.ui.views.SessionView;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -76,6 +80,9 @@ public class RemoveSessionAction implements Action {
         if (choice < 0 || choice == 1) {
             return;
         }
+        if (!closeSessionTerminals(session)) {
+            return;
+        }
 
         if (choice == 2) {
             removeWorktree(sessionId, projectId, project, session);
@@ -83,6 +90,31 @@ public class RemoveSessionAction implements Action {
         }
 
         removeSession(sessionId, projectId);
+    }
+
+    private boolean closeSessionTerminals(final Session session) {
+        if (viewController.currentViewId() == ViewId.SESSION
+                && session.id().equals(viewController.currentSessionId())
+                && viewController.currentView() instanceof SessionView sessionView) {
+            return sessionView.closeTerminalTabs();
+        }
+        for (final TerminalId terminalId : session.terminalIds()) {
+            final TerminalPanel terminal = TerminalPanel.existing(terminalId);
+            if (terminal == null) {
+                continue;
+            }
+            if (terminal.hasRunningChildProcess()
+                    && dialogService.confirm(
+                                    "A task is still running in this terminal tab. Close it anyway?",
+                                    "Close running terminal",
+                                    DialogService.OptionType.YES_NO,
+                                    DialogService.MessageType.WARNING)
+                            != DialogService.ReturnType.OK) {
+                return false;
+            }
+            terminal.dispose();
+        }
+        return true;
     }
 
     protected int removalChoice(final Session session) {
