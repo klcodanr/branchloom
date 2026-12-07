@@ -1,5 +1,6 @@
 package com.jagent.desktop.services.git;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.jagent.desktop.test.TestGitRepository;
@@ -10,6 +11,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class GitRepositoryTest {
+    @Test
+    void rejectsUnknownFileDiffReference(@TempDir final Path tempDir)
+            throws IOException, InterruptedException {
+        TestGitRepository.initialize(tempDir);
+
+        try (GitRepository repository = GitRepository.open(tempDir)) {
+            assertThrows(
+                    IOException.class,
+                    () -> repository.getFileDiff(tempDir.resolve("tracked.txt"), false, "missing"));
+        }
+    }
+
     @Test
     void cloneRepositoryUsesNativeGitAndReturnsClonedDirectory(@TempDir final Path tempDir)
             throws IOException, InterruptedException {

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 class FileViewerUiTest {
     private static final String TRACKED_FILE = "tracked.txt";
+    private static final String CHANGED_STATUS = "Changed";
 
     @BeforeAll
     static void configureTheme() {
@@ -35,7 +36,7 @@ class FileViewerUiTest {
         try {
             final FileViewer viewer =
                     GuiActionRunner.execute(() -> new FileViewer(workspace, file, false));
-            waitForStatus(viewer, "Changed");
+            waitForStatus(viewer, CHANGED_STATUS);
             assertEquals(
                     "updated\n",
                     source(viewer).getText(),
@@ -70,7 +71,7 @@ class FileViewerUiTest {
         try {
             final FileViewer viewer =
                     GuiActionRunner.execute(() -> new FileViewer(workspace, file, true));
-            waitForStatus(viewer, "Changed");
+            waitForStatus(viewer, CHANGED_STATUS);
             assertTrue(
                     diffButton(viewer).isSelected(),
                     "filtered tree opens the file viewer in diff mode");
@@ -79,6 +80,28 @@ class FileViewerUiTest {
                     "source mode should not be selected for a filtered open");
             assertTrue(card(viewer, 1).isVisible(), "filtered open should display the diff card");
             assertTrue(!card(viewer, 0).isVisible(), "filtered open should hide the source card");
+        } finally {
+            delete(workspace);
+        }
+    }
+
+    @Test
+    void opensNewFileInRepositoryWithoutCommits() throws IOException, InterruptedException {
+        final Path workspace = Files.createTempDirectory("file-viewer-unborn-test");
+        TestGitRepository.run(workspace, "git init -q -b master");
+        final Path file = workspace.resolve("new-file.txt");
+        Files.writeString(file, "first file\n");
+        try {
+            final FileViewer viewer =
+                    GuiActionRunner.execute(() -> new FileViewer(workspace, file, false));
+            waitForStatus(viewer, CHANGED_STATUS);
+            assertEquals(
+                    "first file\n",
+                    source(viewer).getText(),
+                    "new files should open even when the repository has no commits");
+            assertTrue(
+                    diff(viewer).getText().contains("new-file.txt"),
+                    "the diff should show the new file as an addition");
         } finally {
             delete(workspace);
         }
@@ -112,7 +135,7 @@ class FileViewerUiTest {
         try {
             final FileViewer viewer =
                     GuiActionRunner.execute(() -> new FileViewer(workspace, file, false));
-            waitForStatus(viewer, "Changed");
+            waitForStatus(viewer, CHANGED_STATUS);
             final SearchInput search = GuiActionRunner.execute(() -> searchInput(viewer));
             assertTrue(
                     GuiActionRunner.execute(() -> searchButton(viewer).isVisible()),

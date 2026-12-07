@@ -29,6 +29,7 @@ import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
 import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.treewalk.CanonicalTreeParser;
+import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.filter.PathFilter;
 import org.jetbrains.annotations.NotNull;
 
@@ -132,13 +133,18 @@ public final class GitRepository implements AutoCloseable {
             if (sourceRef != null && !sourceRef.isBlank()) {
                 final ObjectId treeId = this.repository.resolve(sourceRef + "^{tree}");
                 if (treeId == null) {
-                    throw new IOException("Unknown Git reference: " + sourceRef);
+                    if ("HEAD".equals(sourceRef) && this.repository.resolve("HEAD") == null) {
+                        diffCommand.setOldTree(new EmptyTreeIterator());
+                    } else {
+                        throw new IOException("Unknown Git reference: " + sourceRef);
+                    }
+                } else {
+                    final CanonicalTreeParser tree = new CanonicalTreeParser();
+                    try (var reader = this.repository.newObjectReader()) {
+                        tree.reset(reader, treeId);
+                    }
+                    diffCommand.setOldTree(tree);
                 }
-                final CanonicalTreeParser tree = new CanonicalTreeParser();
-                try (var reader = this.repository.newObjectReader()) {
-                    tree.reset(reader, treeId);
-                }
-                diffCommand.setOldTree(tree);
             }
             final ByteArrayOutputStream output = new ByteArrayOutputStream();
             diffCommand.setOutputStream(output).call();
